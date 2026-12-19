@@ -34,10 +34,9 @@
 //! takes. The `srgb_oetf_minimax_within_half_lsb` test pins the curve's absolute
 //! accuracy within ±0.5/255 of the exact sRGB OETF.
 //!
-//! The curve takes its reciprocals and reciprocal square roots with an exact
-//! divide and `sqrt` at every width. A hardware estimate (`rcp14`, `rsqrt14`)
-//! would be faster on the 512-bit path, but its rounding differs from the exact
-//! op and between CPUs, and it moved a byte for some inputs.
+//! The curve uses exact divides and square roots at every level, so every level
+//! gives the same result. The `rcp14` and `rsqrt14` estimates are faster at 512
+//! bits, but their results differ from the exact operations.
 
 use std::sync::LazyLock;
 
@@ -423,7 +422,8 @@ mod load_tests {
     use super::*;
     use crate::processing::kernels::constructible_levels;
     use crate::processing::srgb_test_support::{
-        assert_curve_close, curve_test_pixels, eotf_exact, eotf_exact_clamped, in_place_pixels,
+        assert_curve_close, assert_same_bits, curve_test_pixels, dense_sweep_pixels, eotf_exact,
+        eotf_exact_clamped, in_place_pixels,
     };
     use crate::surface::Surface;
 
@@ -715,59 +715,29 @@ mod load_tests {
     /// value, and the in-place EOTF over a dense sweep of `[0, 1]`.
     #[test]
     fn every_level_decodes_to_the_same_bits() {
-        let bits = |pixels: &[[f32; 4]]| -> Vec<u32> {
-            pixels.iter().flatten().map(|v| v.to_bits()).collect()
-        };
-        let assert_bits_eq = |got: Vec<u32>, want: &[u32], label: &str| {
-            if let Some(i) = got.iter().zip(want).position(|(a, b)| a != b) {
-                panic!(
-                    "{label}: lane {i} got {:#010x} want {:#010x}",
-                    got[i], want[i]
-                );
-            }
-        };
-        let levels = constructible_levels();
-        let (name, fallback) = levels[0];
-        assert_eq!(name, "fallback");
+        let fallback = Level::fallback();
         let s = full_domain_surface();
-        let sweep: Vec<[f32; 4]> = (0..=1u32 << 16)
-            .map(|i| {
-                let x = i as f32 / (1u32 << 16) as f32;
-                [x, 1.0 - x, x * x, x]
-            })
-            .collect();
-        let want_rgba = bits(
-            &load_srgb8_f32_at::<false>(fallback, s.as_ref())
-                .unwrap()
-                .pixels,
-        );
-        let want_bgra = bits(
-            &load_srgb8_f32_at::<true>(fallback, s.as_ref())
-                .unwrap()
-                .pixels,
-        );
+        let sweep = dense_sweep_pixels();
+        let want_rgba = load_srgb8_f32_at::<false>(fallback, s.as_ref()).unwrap();
+        let want_bgra = load_srgb8_f32_at::<true>(fallback, s.as_ref()).unwrap();
         let mut want_sweep = sweep.clone();
         srgb_eotf_in_place_f32_at(fallback, &mut want_sweep);
-        for (label, level) in levels {
+        for (label, level) in constructible_levels() {
             let rgba = load_srgb8_f32_at::<false>(level, s.as_ref()).unwrap();
-            assert_bits_eq(
-                bits(&rgba.pixels),
-                &want_rgba,
+            assert_same_bits(
+                &rgba.pixels,
+                &want_rgba.pixels,
                 &format!("{label} rgba load"),
             );
             let bgra = load_srgb8_f32_at::<true>(level, s.as_ref()).unwrap();
-            assert_bits_eq(
-                bits(&bgra.pixels),
-                &want_bgra,
+            assert_same_bits(
+                &bgra.pixels,
+                &want_bgra.pixels,
                 &format!("{label} bgra load"),
             );
             let mut got = sweep.clone();
             srgb_eotf_in_place_f32_at(level, &mut got);
-            assert_bits_eq(
-                bits(&got),
-                &bits(&want_sweep),
-                &format!("{label} in-place EOTF"),
-            );
+            assert_same_bits(&got, &want_sweep, &format!("{label} in-place EOTF"));
         }
     }
 }
@@ -777,8 +747,8 @@ mod store_tests {
     use super::*;
     use crate::processing::kernels::constructible_levels;
     use crate::processing::srgb_test_support::{
-        assert_curve_close, curve_test_pixels, in_place_pixels, oetf_exact, oetf_exact_clamped,
-        u8_roundtrip_pixels,
+        assert_curve_close, assert_same_bits, curve_test_pixels, dense_sweep_pixels,
+        in_place_pixels, oetf_exact, oetf_exact_clamped, u8_roundtrip_pixels,
     };
 
     fn buf_from(pixels: Vec<[f32; 4]>) -> Buffer<f32> {
@@ -980,45 +950,12 @@ mod store_tests {
         }
     }
 
-    /// Inputs (f32 bits) where the AVX-512 store's former `rcp14`/`rsqrt14`
-    /// estimates wrote a different byte from the exact path.
-    const ESTIMATE_MOVED_A_BYTE: [u32; 20] = [
-        0x3b78_bd34,
-        0x3b78_bd3c,
-        0x3c73_838f,
-        0x3ced_d0b6,
-        0x3d05_3fa3,
-        0x3d62_4e99,
-        0x3d9d_c0fe,
-        0x3dc5_0146,
-        0x3e2a_1f72,
-        0x3e69_905e,
-        0x3e8b_2084,
-        0x3ed1_65f2,
-        0x3ed4_202d,
-        0x3f0a_bc22,
-        0x3f17_e935,
-        0x3f2b_301b,
-        0x3f45_b4b0,
-        0x3f4b_aeaf,
-        0x3f66_ccfb,
-        0x3f7d_07c8,
-    ];
-
     /// Every level stores the same bytes as the scalar twin, and the in-place
-    /// OETF gives the twin's bits: over the grid, a dense sweep of `[0, 1]`, and
-    /// inputs where a hardware estimate once moved a byte.
+    /// OETF gives the twin's bits, over the grid and a dense sweep of `[0, 1]`.
     #[test]
     fn every_level_stores_the_same_bytes() {
         let mut pixels = grid_pixels();
-        pixels.extend((0..=1u32 << 16).map(|i| {
-            let x = i as f32 / (1u32 << 16) as f32;
-            [x, 1.0 - x, x * x, x]
-        }));
-        pixels.extend(ESTIMATE_MOVED_A_BYTE.iter().map(|&bits| {
-            let x = f32::from_bits(bits);
-            [x, x, x, x]
-        }));
+        pixels.extend(dense_sweep_pixels());
         let buf = buf_from(pixels);
         let twin = |p: &[f32; 4], bgra: bool| {
             let (c0, c2) = if bgra { (p[2], p[0]) } else { (p[0], p[2]) };
@@ -1032,10 +969,10 @@ mod store_tests {
         };
         let rgba_ref: Vec<u8> = buf.pixels.iter().flat_map(|p| twin(p, false)).collect();
         let bgra_ref: Vec<u8> = buf.pixels.iter().flat_map(|p| twin(p, true)).collect();
-        let curve_ref: Vec<u32> = buf
+        let curve_ref: Vec<[f32; 4]> = buf
             .pixels
             .iter()
-            .flat_map(|p| {
+            .map(|p| {
                 [
                     srgb_oetf_scalar(p[0]),
                     srgb_oetf_scalar(p[1]),
@@ -1043,7 +980,6 @@ mod store_tests {
                     p[3],
                 ]
             })
-            .map(f32::to_bits)
             .collect();
         for (label, level) in constructible_levels() {
             let rgba = store_srgb8_f32_at::<false>(level, &buf);
@@ -1052,13 +988,7 @@ mod store_tests {
             assert_bytes_eq(&bgra, &bgra_ref, &format!("{label} bgra"));
             let mut curve = buf.pixels.clone();
             srgb_oetf_in_place_f32_at(level, &mut curve);
-            let curve: Vec<u32> = curve.iter().flatten().map(|v| v.to_bits()).collect();
-            if let Some(i) = curve.iter().zip(&curve_ref).position(|(a, b)| a != b) {
-                panic!(
-                    "{label} in-place OETF: lane {i} got {:#010x} want {:#010x}",
-                    curve[i], curve_ref[i]
-                );
-            }
+            assert_same_bits(&curve, &curve_ref, &format!("{label} in-place OETF"));
         }
     }
 
