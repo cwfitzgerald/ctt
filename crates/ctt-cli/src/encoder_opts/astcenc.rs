@@ -18,10 +18,10 @@ use super::{OptsShim, ParseError, parse_helpers};
 pub struct Opts {
     /// Texture role; drives profile, flags, and swizzle.
     /// One of: color, normal-map, single-channel, two-channel,
-    /// hdr-rgba, rgbm.
-    /// With an astc_WxH_hdr format, color encodes HDR RGB with LDR alpha.
-    /// hdr-rgba also encodes HDR alpha and needs an astc_WxH_hdr format.
-    /// The other usages need an astc_WxH format.
+    /// color-ldr-alpha, rgbm.
+    /// With an astc_WxH_hdr format, color encodes HDR RGBA.
+    /// color-ldr-alpha encodes HDR RGB, clamps alpha to 0..1, and needs an
+    /// astc_WxH_hdr format. The other usages need an astc_WxH format.
     pub usage: Usage,
 
     /// Normal-map input layout. Only meaningful when usage=normal-map.
@@ -67,7 +67,7 @@ pub enum Usage {
     NormalMap,
     SingleChannel,
     TwoChannel,
-    HdrRgba,
+    ColorLdrAlpha,
     Rgbm,
 }
 
@@ -104,7 +104,7 @@ impl Opts {
                 },
                 Usage::SingleChannel => AstcencUsage::SingleChannel,
                 Usage::TwoChannel => AstcencUsage::TwoChannel,
-                Usage::HdrRgba => AstcencUsage::HdrRgba,
+                Usage::ColorLdrAlpha => AstcencUsage::ColorLdrAlpha,
                 Usage::Rgbm => AstcencUsage::Rgbm,
             },
             preset: self.quality.map(astc::Preset::Custom),
@@ -122,7 +122,7 @@ impl Opts {
             "normal-map" => Ok(Usage::NormalMap),
             "single-channel" => Ok(Usage::SingleChannel),
             "two-channel" => Ok(Usage::TwoChannel),
-            "hdr-rgba" => Ok(Usage::HdrRgba),
+            "color-ldr-alpha" => Ok(Usage::ColorLdrAlpha),
             "rgbm" => Ok(Usage::Rgbm),
             other => Err(ParseError::BadValue {
                 key: "usage".into(),

@@ -57,15 +57,15 @@ fn dds_astc_hdr_rejected() {
     );
 }
 
-/// hdr-rgba writes HDR blocks, which need an SFLOAT target.
+/// color-ldr-alpha needs an SFLOAT target.
 #[test]
-fn astc_hdr_rgba_with_ldr_target_rejected() {
+fn astc_color_ldr_alpha_with_ldr_target_rejected() {
     let msg = astc_error(
         "out.ktx2",
-        &["-f", "astc_4x4", "--astcenc-opts", "usage=hdr-rgba"],
+        &["-f", "astc_4x4", "--astcenc-opts", "usage=color-ldr-alpha"],
     );
     assert!(
-        msg.contains("astc_4x4_hdr") && msg.contains("magenta"),
+        msg.contains("astc_4x4_hdr"),
         "error should point to an SFLOAT target, got: {msg}"
     );
 }

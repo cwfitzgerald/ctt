@@ -32,12 +32,13 @@ pub enum NormalSwizzle {
 /// avoids spending encoding bits on components you don't actually need.
 ///
 /// The target format selects LDR or HDR. `ASTC_*_SFLOAT_BLOCK` (HDR) targets
-/// take `Color` or `HdrRgba`. The other usages need a UNORM or sRGB target.
+/// take `Color` or `ColorLdrAlpha`. The other usages need a UNORM or sRGB
+/// target.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum AstcencUsage {
     /// Generic color texture; passes RGBA through unchanged. Encodes LDR for
-    /// a UNORM or sRGB target, and HDR RGB with LDR alpha for an
-    /// `ASTC_*_SFLOAT_BLOCK` target.
+    /// a UNORM or sRGB target, and HDR RGBA for an `ASTC_*_SFLOAT_BLOCK`
+    /// target.
     #[default]
     Color,
     /// 2-channel tangent-space normal map. Sets `MAP_NORMAL`, optimizes for
@@ -50,9 +51,9 @@ pub enum AstcencUsage {
     /// Two-channel mask data (e.g. metallic+roughness). Uses the `rrrg`
     /// swizzle so only red and green are encoded.
     TwoChannel,
-    /// Color with HDR RGB and HDR alpha. Requires an `ASTC_*_SFLOAT_BLOCK`
-    /// target.
-    HdrRgba,
+    /// Color with HDR RGB and LDR alpha. Alpha is clamped to 0.0..=1.0.
+    /// Requires an `ASTC_*_SFLOAT_BLOCK` target.
+    ColorLdrAlpha,
     /// HDR data preprocessed into LDR RGBM form.
     ///
     /// RGBM is a "fake HDR" packing: HDR color is stored in a 4-channel LDR
@@ -189,10 +190,12 @@ pub(crate) fn profile_for(
 
     if !is_sfloat(format) {
         return match usage {
-            AstcencUsage::HdrRgba => Err(crate::error::Error::UnsupportedConversion(format!(
-                "astcenc usage {usage:?} writes HDR blocks, which need an ASTC SFLOAT format \
-                 such as astc_{w}x{h}_hdr; in {format:?} they can render as solid magenta"
-            ))),
+            AstcencUsage::ColorLdrAlpha => {
+                Err(crate::error::Error::UnsupportedConversion(format!(
+                    "astcenc usage {usage:?} needs an ASTC SFLOAT format such as \
+                     astc_{w}x{h}_hdr; use Color with {format:?}"
+                )))
+            }
             // Normal maps and single/two-channel masks are intrinsically linear.
             AstcencUsage::NormalMap { .. }
             | AstcencUsage::SingleChannel
@@ -205,8 +208,8 @@ pub(crate) fn profile_for(
     }
 
     let profile = match usage {
-        AstcencUsage::Color => astc::Profile::HdrRgbLdrA,
-        AstcencUsage::HdrRgba => astc::Profile::Hdr,
+        AstcencUsage::Color => astc::Profile::Hdr,
+        AstcencUsage::ColorLdrAlpha => astc::Profile::HdrRgbLdrA,
         // Legal ASTC, but the file is no better than the UNORM format and
         // only loads on GPUs with ASTC HDR support.
         AstcencUsage::NormalMap { .. }
@@ -365,7 +368,9 @@ fn swizzle_for(usage: AstcencUsage) -> astc::Swizzle {
         } => astc::Swizzle::GGGR,
         AstcencUsage::SingleChannel => astc::Swizzle::RRR1,
         AstcencUsage::TwoChannel => astc::Swizzle::RRRG,
-        AstcencUsage::Color | AstcencUsage::HdrRgba | AstcencUsage::Rgbm => astc::Swizzle::IDENTITY,
+        AstcencUsage::Color | AstcencUsage::ColorLdrAlpha | AstcencUsage::Rgbm => {
+            astc::Swizzle::IDENTITY
+        }
     }
 }
 
@@ -598,8 +603,8 @@ mod tests {
         (sum / (want.len() * 3) as f32).sqrt()
     }
 
-    /// `Color` and `HdrRgba` keep values far above 1.0 through an SFLOAT
-    /// target.
+    /// `Color` and `ColorLdrAlpha` keep RGB values far above 1.0 through an
+    /// SFLOAT target.
     #[test]
     fn sfloat_target_round_trips_hdr() {
         let (width, height) = (16, 16);
@@ -611,7 +616,7 @@ mod tests {
             ktx2::Format::R16G16B16A16_SFLOAT
         );
 
-        for usage in [AstcencUsage::Color, AstcencUsage::HdrRgba] {
+        for usage in [AstcencUsage::Color, AstcencUsage::ColorLdrAlpha] {
             let settings = AstcencSettings {
                 usage,
                 ..Default::default()
@@ -637,6 +642,37 @@ mod tests {
         }
     }
 
+    /// With an SFLOAT target, `Color` keeps alpha above 1.0 and
+    /// `ColorLdrAlpha` clamps it to 1.0.
+    #[test]
+    fn sfloat_target_alpha_range() {
+        let (width, height) = (8, 8);
+        let pixels = vec![[0.5, 0.5, 0.5, 4.0]; (width * height) as usize];
+        let surface = f16_surface(&pixels, width, height);
+        for (usage, alpha) in [
+            (AstcencUsage::Color, 4.0),
+            (AstcencUsage::ColorLdrAlpha, 1.0),
+        ] {
+            let blocks = AstcencEncoder::compress(
+                surface.as_ref(),
+                HDR_DESC,
+                ktx2::Format::ASTC_4x4_SFLOAT_BLOCK,
+                Quality::Fast,
+                &AstcencSettings {
+                    usage,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let decoded = decode_hdr(&blocks, width, height);
+            assert!(
+                decoded.iter().all(|p| (p[3] - alpha).abs() < 0.05),
+                "{usage:?}: want alpha {alpha}, got {}",
+                decoded[0][3]
+            );
+        }
+    }
+
     /// The target format selects LDR or HDR.
     #[test]
     fn format_selects_profile() {
@@ -644,25 +680,22 @@ mod tests {
         for (format, profile) in [
             (ktx2::Format::ASTC_6x5_UNORM_BLOCK, astc::Profile::Ldr),
             (ktx2::Format::ASTC_6x5_SRGB_BLOCK, astc::Profile::LdrSrgb),
-            (
-                ktx2::Format::ASTC_6x5_SFLOAT_BLOCK,
-                astc::Profile::HdrRgbLdrA,
-            ),
+            (ktx2::Format::ASTC_6x5_SFLOAT_BLOCK, astc::Profile::Hdr),
         ] {
             assert_eq!(profile_for(format, &color).unwrap(), profile, "{format:?}");
         }
-        let hdr_alpha = AstcencSettings {
-            usage: AstcencUsage::HdrRgba,
+        let ldr_alpha = AstcencSettings {
+            usage: AstcencUsage::ColorLdrAlpha,
             ..Default::default()
         };
         assert_eq!(
-            profile_for(ktx2::Format::ASTC_6x5_SFLOAT_BLOCK, &hdr_alpha).unwrap(),
-            astc::Profile::Hdr
+            profile_for(ktx2::Format::ASTC_6x5_SFLOAT_BLOCK, &ldr_alpha).unwrap(),
+            astc::Profile::HdrRgbLdrA
         );
     }
 
     #[test]
-    fn hdr_rgba_rejects_ldr_target() {
+    fn color_ldr_alpha_rejects_ldr_target() {
         let surface = f16_surface(&hdr_pixels(4, 4), 4, 4);
         for format in [
             ktx2::Format::ASTC_6x5_UNORM_BLOCK,
@@ -674,7 +707,7 @@ mod tests {
                 format,
                 Quality::Fast,
                 &AstcencSettings {
-                    usage: AstcencUsage::HdrRgba,
+                    usage: AstcencUsage::ColorLdrAlpha,
                     ..Default::default()
                 },
             )
@@ -694,7 +727,7 @@ mod tests {
             target_format: ktx2::Format::ASTC_4x4_UNORM_BLOCK,
             quality: Quality::Fast,
             encoder: crate::encoders::Encoder::Astcenc(AstcencSettings {
-                usage: AstcencUsage::HdrRgba,
+                usage: AstcencUsage::ColorLdrAlpha,
                 ..Default::default()
             }),
         };
@@ -707,7 +740,7 @@ mod tests {
     #[test]
     fn hdr_rejects_decode_unorm8() {
         let format = ktx2::Format::ASTC_4x4_SFLOAT_BLOCK;
-        for usage in [AstcencUsage::Color, AstcencUsage::HdrRgba] {
+        for usage in [AstcencUsage::Color, AstcencUsage::ColorLdrAlpha] {
             let settings = AstcencSettings {
                 usage,
                 decode_unorm8: true,

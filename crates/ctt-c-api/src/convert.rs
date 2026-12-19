@@ -261,8 +261,8 @@ pub enum AstcencNormalSwizzle {
 #[repr(C, u8)]
 #[derive(Debug, Clone, Copy)]
 pub enum AstcencUsage {
-    /// Generic color. Encodes LDR for a UNORM or sRGB target, and HDR RGB
-    /// with LDR alpha for an ASTC SFLOAT target.
+    /// Generic color. Encodes LDR for a UNORM or sRGB target, and HDR RGBA
+    /// for an ASTC SFLOAT target.
     Color,
     /// 2-channel tangent-space normal map. Sets `MAP_NORMAL`.
     NormalMap(AstcencNormalSwizzle),
@@ -270,8 +270,9 @@ pub enum AstcencUsage {
     SingleChannel,
     /// Two-channel mask (e.g. metallic+roughness); only red and green are encoded.
     TwoChannel,
-    /// Color with HDR RGB and HDR alpha. Requires an ASTC SFLOAT target.
-    HdrRgba,
+    /// Color with HDR RGB and LDR alpha. Alpha is clamped to 0.0..=1.0.
+    /// Requires an ASTC SFLOAT target.
+    ColorLdrAlpha,
     /// HDR data preprocessed into LDR RGBM form. Sets `MAP_RGBM`.
     ///
     /// RGBM is a "fake HDR" packing: HDR color is stored in a 4-channel
@@ -464,7 +465,7 @@ fn astcenc_usage_into(u: AstcencUsage) -> ctt::encoders::astcenc::AstcencUsage {
         },
         AstcencUsage::SingleChannel => U::SingleChannel,
         AstcencUsage::TwoChannel => U::TwoChannel,
-        AstcencUsage::HdrRgba => U::HdrRgba,
+        AstcencUsage::ColorLdrAlpha => U::ColorLdrAlpha,
         AstcencUsage::Rgbm => U::Rgbm,
     }
 }

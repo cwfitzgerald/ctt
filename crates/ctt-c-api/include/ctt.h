@@ -743,8 +743,8 @@ enum ctt_astcenc_usage_Tag
 #endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
  {
     /**
-     * Generic color. Encodes LDR for a UNORM or sRGB target, and HDR RGB
-     * with LDR alpha for an ASTC SFLOAT target.
+     * Generic color. Encodes LDR for a UNORM or sRGB target, and HDR RGBA
+     * for an ASTC SFLOAT target.
      */
     CTT_ASTCENC_USAGE_COLOR,
     /**
@@ -760,9 +760,10 @@ enum ctt_astcenc_usage_Tag
      */
     CTT_ASTCENC_USAGE_TWO_CHANNEL,
     /**
-     * Color with HDR RGB and HDR alpha. Requires an ASTC SFLOAT target.
+     * Color with HDR RGB and LDR alpha. Alpha is clamped to 0.0..=1.0.
+     * Requires an ASTC SFLOAT target.
      */
-    CTT_ASTCENC_USAGE_HDR_RGBA,
+    CTT_ASTCENC_USAGE_COLOR_LDR_ALPHA,
     /**
      * HDR data preprocessed into LDR RGBM form. Sets `MAP_RGBM`.
      *
