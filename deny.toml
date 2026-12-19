@@ -20,9 +20,11 @@ skip = [
   { crate = "toml_datetime@0.7", reason = "toml uses 0.7, toml_edit uses 1" },
   { crate = "miniz_oxide@0.8", reason = "exr and png use 0.8, ctt and flate2 use 0.9" },
   { crate = "nom@7", reason = "bindgen (via cexpr) uses 7, av1-grain uses 8" },
-  { crate = "r-efi@5", reason = "getrandom 0.3 uses 5, getrandom 0.4 uses 6" },
+  { crate = "r-efi@5", reason = "getrandom 0.3 uses 5, getrandom 0.4 uses 7" },
   { crate = "smallvec@1", reason = "exr uses 1, facet-reflect uses 2" },
   { crate = "syn@2", reason = "transitive proc-macro dependencies use both 2 and 3" },
+  { crate = "windows-sys@0.61", reason = "rustix and tempfile use 0.61, anstyle uses 0.101" },
+  { crate = "windows-link@0.2", reason = "windows-sys 0.61 and libloading use 0.2, windows-sys 0.101 uses 0.101" },
 ]
 multiple-versions = "deny"
 
