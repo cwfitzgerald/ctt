@@ -28,9 +28,11 @@ Per Keep a Changelog there are 6 main categories of changes:
 ### Added
 
 - Mipmaps that keep an alpha-tested texture's coverage, so foliage no longer thins out and vanishes with distance. Each generated level's alpha is scaled so the share of it passing the cutoff, sampled bilinearly, matches the base level's (Castaño, "Computing Alpha Mipmaps"). Supplied levels are kept as they are. Rust: `ConvertSettings::mipmap_alpha_cutoff`. CLI: `--mipmap-alpha-cutoff`. C API: `ctt_convert_settings::mipmap_alpha_cutoff`. @stuartparmenter
+- ASTC HDR output in the `ASTC_*_SFLOAT_BLOCK` formats. The target format selects LDR or HDR: with an SFLOAT target, the astcenc `Color` usage encodes HDR RGBA, and `ColorLdrAlpha` encodes HDR RGB with LDR alpha. The other usages need a UNORM or sRGB target, and `decode_unorm8` is an error with an SFLOAT target. CLI: `astc_WxH_hdr`, for example `astc_4x4_hdr`. C API: `CTT_FORMAT_ASTC_*_SFLOAT_BLOCK`. @JMS55
 
 ### Changed
 
+- **BREAKING:** astcenc: `AstcencUsage::HdrRgba` is removed; use `Color` with an `ASTC_*_SFLOAT_BLOCK` target. `HdrRgb` is renamed to `ColorLdrAlpha`, and it returns an error with a UNORM or sRGB target. Both used to write HDR blocks into UNORM and sRGB formats, which render as solid magenta on GPUs without ASTC HDR support. CLI: `usage=hdr-rgba` is removed, and `usage=hdr-rgb` is renamed to `usage=color-ldr-alpha`. C API: `CTT_ASTCENC_USAGE_HDR_RGBA` is removed, `CTT_ASTCENC_USAGE_HDR_RGB` is renamed to `CTT_ASTCENC_USAGE_COLOR_LDR_ALPHA`, and the value of `CTT_ASTCENC_USAGE_RGBM` goes down by one. @JMS55
 - **BREAKING:** `ConvertSettings` has a new `mipmap_alpha_cutoff` field. Struct literals that list every field need `mipmap_alpha_cutoff: None` or `..Default::default()`. @stuartparmenter
 
 ### Fixed

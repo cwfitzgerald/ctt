@@ -261,7 +261,8 @@ pub enum AstcencNormalSwizzle {
 #[repr(C, u8)]
 #[derive(Debug, Clone, Copy)]
 pub enum AstcencUsage {
-    /// Generic color (LDR or LDR sRGB based on the image's color space).
+    /// Generic color. Encodes LDR for a UNORM or sRGB target, and HDR RGBA
+    /// for an ASTC SFLOAT target.
     Color,
     /// 2-channel tangent-space normal map. Sets `MAP_NORMAL`.
     NormalMap(AstcencNormalSwizzle),
@@ -269,10 +270,9 @@ pub enum AstcencUsage {
     SingleChannel,
     /// Two-channel mask (e.g. metallic+roughness); only red and green are encoded.
     TwoChannel,
-    /// HDR RGB + LDR alpha. Requires fp16 input.
-    HdrRgb,
-    /// All-HDR RGBA. Requires fp16 input.
-    HdrRgba,
+    /// Color with HDR RGB and LDR alpha. Alpha is clamped to 0.0..=1.0.
+    /// Requires an ASTC SFLOAT target.
+    ColorLdrAlpha,
     /// HDR data preprocessed into LDR RGBM form. Sets `MAP_RGBM`.
     ///
     /// RGBM is a "fake HDR" packing: HDR color is stored in a 4-channel
@@ -368,9 +368,10 @@ pub struct AstcencSettings {
     ///
     /// Set this when the texture will be sampled as a unorm8 texel format
     /// at runtime — the common case for color textures on mobile and most
-    /// modern desktop pipelines. Leave it off for HDR content sampled as
-    /// fp16. LDR sRGB always decodes via unorm8 regardless, so this flag
-    /// is a no-op for sRGB color usages.
+    /// modern desktop pipelines. astcenc does not allow this flag with an HDR
+    /// profile, so it is an error with an ASTC SFLOAT target. LDR sRGB always
+    /// decodes via unorm8 regardless, so this flag is a no-op for sRGB color
+    /// usages.
     pub decode_unorm8: bool,
     /// Custom per-channel error weights. Higher values spend more bits on
     /// that channel; leave absent to keep codec defaults.
@@ -464,8 +465,7 @@ fn astcenc_usage_into(u: AstcencUsage) -> ctt::encoders::astcenc::AstcencUsage {
         },
         AstcencUsage::SingleChannel => U::SingleChannel,
         AstcencUsage::TwoChannel => U::TwoChannel,
-        AstcencUsage::HdrRgb => U::HdrRgb,
-        AstcencUsage::HdrRgba => U::HdrRgba,
+        AstcencUsage::ColorLdrAlpha => U::ColorLdrAlpha,
         AstcencUsage::Rgbm => U::Rgbm,
     }
 }

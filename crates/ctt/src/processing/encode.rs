@@ -153,34 +153,36 @@ fn required_input_for(encoder: &Encoder, target: ktx2::Format) -> Result<ktx2::F
             required_input_for(&resolved, target)
         }
         #[cfg(feature = "encoder-bc7f")]
-        Encoder::Bc7f(s) => {
+        Encoder::Bc7f(_) => {
             require_supports(Bc7fEncoder::supported_formats(), target, "bc7f")?;
-            Ok(Bc7fEncoder::required_input_format(target, s))
+            Ok(Bc7fEncoder::required_input_format(target))
         }
         #[cfg(feature = "encoder-bc7enc")]
-        Encoder::Bc7enc(s) => {
+        Encoder::Bc7enc(_) => {
             require_supports(Bc7encEncoder::supported_formats(), target, "bc7e")?;
-            Ok(Bc7encEncoder::required_input_format(target, s))
+            Ok(Bc7encEncoder::required_input_format(target))
         }
         #[cfg(feature = "encoder-intel")]
-        Encoder::Intel(s) => {
+        Encoder::Intel(_) => {
             require_supports(IspcEncoder::supported_formats(), target, "intel")?;
-            Ok(IspcEncoder::required_input_format(target, s))
+            Ok(IspcEncoder::required_input_format(target))
         }
         #[cfg(feature = "encoder-etcpak")]
-        Encoder::Etcpak(s) => {
+        Encoder::Etcpak(_) => {
             require_supports(EtcpakEncoder::supported_formats(), target, "etcpak")?;
-            Ok(EtcpakEncoder::required_input_format(target, s))
+            Ok(EtcpakEncoder::required_input_format(target))
         }
         #[cfg(feature = "encoder-amd")]
-        Encoder::Amd(s) => {
+        Encoder::Amd(_) => {
             require_supports(CompressonatorEncoder::supported_formats(), target, "amd")?;
-            Ok(CompressonatorEncoder::required_input_format(target, s))
+            Ok(CompressonatorEncoder::required_input_format(target))
         }
         #[cfg(feature = "encoder-astcenc")]
         Encoder::Astcenc(s) => {
             require_supports(AstcencEncoder::supported_formats(), target, "astcenc")?;
-            Ok(AstcencEncoder::required_input_format(target, s))
+            // Reject bad settings before any pixel work.
+            crate::encoders::astcenc::profile_for(target, s)?;
+            Ok(AstcencEncoder::required_input_format(target))
         }
     }
 }

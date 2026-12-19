@@ -29,6 +29,73 @@ fn dds_etc_rejected() {
     );
 }
 
+/// Run the linear RGBA8 golden through the CLI to `out_name` with `extra`
+/// args and return the error message.
+fn astc_error(out_name: &str, extra: &[&str]) -> String {
+    let f = TestFixture::new();
+    let input = f.data_file("rgba8_16x16_linear.ktx2");
+    let output = f.output_file(out_name);
+    let mut argv = vec![
+        "ctt",
+        input.to_str().unwrap(),
+        "-o",
+        output.to_str().unwrap(),
+    ];
+    argv.extend_from_slice(extra);
+    run_cli(argv)
+        .expect_err("command should be rejected")
+        .to_string()
+}
+
+/// DDS has no ASTC HDR (SFLOAT) format.
+#[test]
+fn dds_astc_hdr_rejected() {
+    let msg = astc_error("out.dds", &["-f", "astc_4x4_hdr"]);
+    assert!(
+        msg.contains("not supported in DDS"),
+        "error should explain ASTC HDR is unsupported by DDS, got: {msg}"
+    );
+}
+
+/// color-ldr-alpha needs an SFLOAT target.
+#[test]
+fn astc_color_ldr_alpha_with_ldr_target_rejected() {
+    let msg = astc_error(
+        "out.ktx2",
+        &["-f", "astc_4x4", "--astcenc-opts", "usage=color-ldr-alpha"],
+    );
+    assert!(
+        msg.contains("astc_4x4_hdr"),
+        "error should point to an SFLOAT target, got: {msg}"
+    );
+}
+
+/// astcenc rejects decode_unorm8 for HDR; say so before converting pixels.
+#[test]
+fn astc_hdr_with_decode_unorm8_rejected() {
+    let msg = astc_error(
+        "out.ktx2",
+        &["-f", "astc_4x4_hdr", "--astcenc-opts", "decode-unorm8=true"],
+    );
+    assert!(
+        msg.contains("decode_unorm8"),
+        "error should name decode_unorm8, got: {msg}"
+    );
+}
+
+/// LDR usages gain nothing from an SFLOAT target and lose GPU support.
+#[test]
+fn astc_ldr_usage_with_hdr_target_rejected() {
+    let msg = astc_error(
+        "out.ktx2",
+        &["-f", "astc_8x8_hdr", "--astcenc-opts", "usage=normal-map"],
+    );
+    assert!(
+        msg.contains("astc_8x8"),
+        "error should point to the LDR format, got: {msg}"
+    );
+}
+
 /// `--cubemap` requires either 1 or 6 inputs. Five inputs must error.
 #[test]
 fn cubemap_with_five_inputs_rejected() {

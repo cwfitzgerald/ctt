@@ -18,7 +18,10 @@ use super::{OptsShim, ParseError, parse_helpers};
 pub struct Opts {
     /// Texture role; drives profile, flags, and swizzle.
     /// One of: color, normal-map, single-channel, two-channel,
-    /// hdr-rgb, hdr-rgba, rgbm.
+    /// color-ldr-alpha, rgbm.
+    /// With an astc_WxH_hdr format, color encodes HDR RGBA.
+    /// color-ldr-alpha encodes HDR RGB, clamps alpha to 0..1, and needs an
+    /// astc_WxH_hdr format. The other usages need an astc_WxH format.
     pub usage: Usage,
 
     /// Normal-map input layout. Only meaningful when usage=normal-map.
@@ -41,7 +44,8 @@ pub struct Opts {
 
     /// Tune for the decode_unorm8 ASTC decode mode. Set when the
     /// texture will be sampled as unorm8 at runtime (common on mobile
-    /// and most desktop pipelines).
+    /// and most desktop pipelines). Not allowed with an astc_WxH_hdr
+    /// format.
     pub decode_unorm8: bool,
 
     /// Per-channel error weights [r, g, b, a]. Higher = more bits
@@ -63,8 +67,7 @@ pub enum Usage {
     NormalMap,
     SingleChannel,
     TwoChannel,
-    HdrRgb,
-    HdrRgba,
+    ColorLdrAlpha,
     Rgbm,
 }
 
@@ -101,8 +104,7 @@ impl Opts {
                 },
                 Usage::SingleChannel => AstcencUsage::SingleChannel,
                 Usage::TwoChannel => AstcencUsage::TwoChannel,
-                Usage::HdrRgb => AstcencUsage::HdrRgb,
-                Usage::HdrRgba => AstcencUsage::HdrRgba,
+                Usage::ColorLdrAlpha => AstcencUsage::ColorLdrAlpha,
                 Usage::Rgbm => AstcencUsage::Rgbm,
             },
             preset: self.quality.map(astc::Preset::Custom),
@@ -120,8 +122,7 @@ impl Opts {
             "normal-map" => Ok(Usage::NormalMap),
             "single-channel" => Ok(Usage::SingleChannel),
             "two-channel" => Ok(Usage::TwoChannel),
-            "hdr-rgb" => Ok(Usage::HdrRgb),
-            "hdr-rgba" => Ok(Usage::HdrRgba),
+            "color-ldr-alpha" => Ok(Usage::ColorLdrAlpha),
             "rgbm" => Ok(Usage::Rgbm),
             other => Err(ParseError::BadValue {
                 key: "usage".into(),
