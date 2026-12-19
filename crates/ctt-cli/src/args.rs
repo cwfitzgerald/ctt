@@ -91,9 +91,7 @@ pub struct Args {
     #[arg(long, visible_alias = "ia")]
     pub input_alpha: Option<AlphaModeArg>,
 
-    /// Desired color space of the output. If omitted, matches the input,
-    /// except that float formats (bc6h, astc_WxH_hdr, rgba16float, ...)
-    /// are always linear.
+    /// Desired color space of the output. If omitted, matches the input.
     #[arg(long, visible_alias = "oc")]
     pub output_color_space: Option<ColorSpaceArg>,
 

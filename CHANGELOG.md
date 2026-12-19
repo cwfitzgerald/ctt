@@ -34,7 +34,6 @@ Per Keep a Changelog there are 6 main categories of changes:
 ### Changed
 
 - **BREAKING:** astcenc: `AstcencUsage::HdrRgb` is removed; use `Color` with an `ASTC_*_SFLOAT_BLOCK` target. `HdrRgba` returns an error with a UNORM or sRGB target. Both used to write HDR blocks into UNORM and sRGB formats, which render as solid magenta on GPUs without ASTC HDR support. CLI: `usage=hdr-rgb` is removed. C API: `CTT_ASTCENC_USAGE_HDR_RGB` is removed, and `CTT_ASTCENC_USAGE_HDR_RGBA` and `CTT_ASTCENC_USAGE_RGBM` each go down by one. @JMS55
-- **BREAKING:** Float target formats (`BC6H`, ASTC SFLOAT, `R16G16B16A16_SFLOAT` and the other SFLOAT and UFLOAT formats) always hold linear values. sRGB input is converted to linear for them, and asking for sRGB output with one is an error. Before, sRGB input such as a PNG was stored sRGB-encoded in these formats, which GPUs read as linear, so it rendered washed out. @JMS55
 - **BREAKING:** `ConvertSettings` has a new `mipmap_alpha_cutoff` field. Struct literals that list every field need `mipmap_alpha_cutoff: None` or `..Default::default()`. @stuartparmenter
 
 ### Fixed

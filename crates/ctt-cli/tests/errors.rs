@@ -96,18 +96,6 @@ fn astc_ldr_usage_with_hdr_target_rejected() {
     );
 }
 
-/// Float formats always hold linear values.
-#[test]
-fn float_target_with_srgb_output_rejected() {
-    for format in ["astc_4x4_hdr", "bc6h", "rgba16float"] {
-        let msg = astc_error("out.ktx2", &["-f", format, "--oc", "srgb"]);
-        assert!(
-            msg.contains("linear"),
-            "{format}: error should explain float formats are linear, got: {msg}"
-        );
-    }
-}
-
 /// `--cubemap` requires either 1 or 6 inputs. Five inputs must error.
 #[test]
 fn cubemap_with_five_inputs_rejected() {

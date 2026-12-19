@@ -69,11 +69,7 @@ pub struct ConvertSettings {
     /// Encoder quality preset for compressed targets. Ignored for
     /// uncompressed output.
     pub quality: Quality,
-    /// Override the output color space. `None` keeps the input's color space,
-    /// except for a float target format (such as `BC6H_UFLOAT_BLOCK`,
-    /// `ASTC_4x4_SFLOAT_BLOCK` or `R16G16B16A16_SFLOAT`): those always hold
-    /// linear values, so sRGB input is converted to linear, and `Srgb` here
-    /// is an error.
+    /// Override the output color space. `None` keeps the input's color space.
     ///
     /// Limits which target formats are valid. See [`ConvertSettings::format`].
     pub output_color_space: Option<ColorSpace>,
@@ -127,25 +123,6 @@ pub fn convert(image: ImageRef<'_>, mut settings: ConvertSettings) -> Result<Pip
     let input_fmt = image.desc.format;
     let input_cs = image.desc.color_space;
     let input_alpha = image.desc.alpha;
-
-    // Float formats hold linear values: GPUs never sRGB-decode them. Convert
-    // sRGB input to linear for them, rather than storing sRGB-encoded values
-    // that render washed out.
-    let explicit_target = match &settings.format {
-        Some(TargetFormat::Compressed { format, .. } | TargetFormat::Uncompressed(format)) => {
-            Some(*format)
-        }
-        None => None,
-    };
-    if let Some(target) = explicit_target.filter(|&f| crate::vk_format::is_float_color(f)) {
-        if settings.output_color_space == Some(ColorSpace::Srgb) {
-            return Err(Error::UnsupportedConversion(format!(
-                "{target:?} is a float format, which always holds linear values; \
-                 output color space srgb is not possible"
-            )));
-        }
-        settings.output_color_space = Some(ColorSpace::Linear);
-    }
 
     let target_cs = settings.output_color_space.unwrap_or(input_cs);
     let target_alpha = settings.output_alpha.unwrap_or(input_alpha);
@@ -1405,69 +1382,6 @@ mod tests {
         };
         assert_eq!(out.desc.format, ktx2::Format::R8G8B8A8_UNORM);
         assert_eq!(out.desc.color_space, ColorSpace::Linear);
-    }
-
-    /// sRGB input to a float target is converted to linear: float formats
-    /// are never sRGB-decoded by the GPU.
-    #[test]
-    fn float_target_linearizes_srgb_input() {
-        let image = make_image(
-            vec![188u8, 188, 188, 255],
-            1,
-            1,
-            ktx2::Format::R8G8B8A8_SRGB,
-            ColorSpace::Srgb,
-            AlphaMode::Opaque,
-        );
-        let out = convert(
-            image.to_ref(),
-            ConvertSettings {
-                format: Some(TargetFormat::Uncompressed(
-                    ktx2::Format::R32G32B32A32_SFLOAT,
-                )),
-                container: Container::Raw,
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        let PipelineOutput::Raw(out) = out else {
-            panic!("expected Raw output");
-        };
-        assert_eq!(out.desc.color_space, ColorSpace::Linear);
-        let r = f32::from_le_bytes(out.surfaces[0][0].data[0..4].try_into().unwrap());
-        // sRGB 188/255 is linear ~0.5.
-        assert!((r - 0.5).abs() < 0.01, "expected linear ~0.5, got {r}");
-    }
-
-    #[test]
-    fn float_target_rejects_srgb_output() {
-        for format in [
-            TargetFormat::Uncompressed(ktx2::Format::R16G16B16A16_SFLOAT),
-            TargetFormat::Compressed {
-                format: ktx2::Format::BC6H_UFLOAT_BLOCK,
-                encoder: crate::encoders::Encoder::Auto,
-            },
-        ] {
-            let image = make_image(
-                vec![128u8; 4],
-                1,
-                1,
-                ktx2::Format::R8G8B8A8_UNORM,
-                ColorSpace::Linear,
-                AlphaMode::Opaque,
-            );
-            let err = convert(
-                image.to_ref(),
-                ConvertSettings {
-                    format: Some(format),
-                    container: Container::Raw,
-                    output_color_space: Some(ColorSpace::Srgb),
-                    ..Default::default()
-                },
-            )
-            .unwrap_err();
-            assert!(matches!(err, Error::UnsupportedConversion(_)), "{err:?}");
-        }
     }
 
     #[test]
