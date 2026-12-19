@@ -248,6 +248,29 @@ pub(crate) mod srgb_test_support {
             .collect()
     }
 
+    /// `[x, 1 - x, x², x]` for every multiple of `2⁻¹⁶` in `[0, 1]`.
+    pub(crate) fn dense_sweep_pixels() -> Vec<[f32; 4]> {
+        (0..=1u32 << 16)
+            .map(|i| {
+                let x = i as f32 / (1u32 << 16) as f32;
+                [x, 1.0 - x, x * x, x]
+            })
+            .collect()
+    }
+
+    /// Every lane of `got` has the same bits as the same lane of `want`.
+    pub(crate) fn assert_same_bits(got: &[[f32; 4]], want: &[[f32; 4]], label: &str) {
+        assert_eq!(got.len(), want.len(), "{label}: pixel count");
+        for (i, (g, w)) in got.iter().flatten().zip(want.iter().flatten()).enumerate() {
+            assert!(
+                g.to_bits() == w.to_bits(),
+                "{label}: lane {i} got {:#010x} want {:#010x}",
+                g.to_bits(),
+                w.to_bits(),
+            );
+        }
+    }
+
     /// RGB lanes of an in-place curve pass within `tol` of `exact`; alpha
     /// preserved bit-exactly.
     pub(crate) fn assert_curve_close(
