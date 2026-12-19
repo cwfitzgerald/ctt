@@ -1,7 +1,5 @@
 //! High-level conversion entry point.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use crate::alpha::AlphaMode;
 use crate::encoders::Quality;
 use crate::error::{Error, Result};
@@ -266,12 +264,6 @@ fn alpha_cutoff(
     Ok(Some(cutoff))
 }
 
-/// Whether any channel of `buf` is above 1.0, the most a UNORM or LDR
-/// compressed format can store.
-fn exceeds_ldr_range(buf: &Buffer<f32>) -> bool {
-    buf.pixels.iter().flatten().any(|&v| v > 1.0)
-}
-
 /// Whether to warn that a meaningful straight alpha is being dropped.
 ///
 /// The warning fires only when the source has alpha, the final output format
@@ -374,20 +366,6 @@ fn convert_f32(
         ..target_desc
     };
 
-    // A float source going into a non-float target loses every value above
-    // 1.0. That is usually a forgotten HDR format, so note whether it happens.
-    let final_fmt = encoder_step
-        .as_ref()
-        .map_or(target_fmt, |step| step.target_format);
-    let check_hdr_clamp = crate::vk_format::is_float_color(input_desc.format)
-        && !crate::vk_format::is_float_color(final_fmt);
-    let hdr_clamped = AtomicBool::new(false);
-    let note_hdr = |buf: &Buffer<f32>| {
-        if check_hdr_clamp && exceeds_ldr_range(buf) {
-            hdr_clamped.store(true, Ordering::Relaxed);
-        }
-    };
-
     let out_layers = if settings.mipmap {
         // Layers run in parallel; within a layer, loads and stores of
         // individual mips run in parallel around the inherently serial
@@ -407,7 +385,6 @@ fn convert_f32(
                     if let Some(sw) = &settings.swizzle {
                         swizzle::apply_f32(&mut buf, sw);
                     }
-                    note_hdr(&buf);
                     Ok(buf)
                 },
             )?;
@@ -429,18 +406,9 @@ fn convert_f32(
             if let Some(sw) = &settings.swizzle {
                 swizzle::apply_f32(&mut buf, sw);
             }
-            note_hdr(&buf);
             store::store_f32(buf, store_desc)
         })?
     };
-
-    if hdr_clamped.load(Ordering::Relaxed) {
-        log::warn!(
-            "{:?} has values above 1.0, which {final_fmt:?} clamps to 1.0. For HDR output use \
-             a float format such as bc6h, astc_4x4_hdr or rgba16float.",
-            input_desc.format
-        );
-    }
 
     let processed = Image {
         surfaces: out_layers,
@@ -1382,17 +1350,6 @@ mod tests {
         };
         assert_eq!(out.desc.format, ktx2::Format::R8G8B8A8_UNORM);
         assert_eq!(out.desc.color_space, ColorSpace::Linear);
-    }
-
-    #[test]
-    fn exceeds_ldr_range_detects_hdr_values() {
-        let buf = |v: f32| Buffer {
-            pixels: vec![[0.5, v, 0.25, 1.0]],
-            width: 1,
-            height: 1,
-        };
-        assert!(!exceeds_ldr_range(&buf(1.0)));
-        assert!(exceeds_ldr_range(&buf(1.5)));
     }
 
     #[test]

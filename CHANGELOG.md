@@ -29,7 +29,6 @@ Per Keep a Changelog there are 6 main categories of changes:
 
 - Mipmaps that keep an alpha-tested texture's coverage, so foliage no longer thins out and vanishes with distance. Each generated level's alpha is scaled so the share of it passing the cutoff, sampled bilinearly, matches the base level's (Castaño, "Computing Alpha Mipmaps"). Supplied levels are kept as they are. Rust: `ConvertSettings::mipmap_alpha_cutoff`. CLI: `--mipmap-alpha-cutoff`. C API: `ctt_convert_settings::mipmap_alpha_cutoff`. @stuartparmenter
 - ASTC HDR output in the `ASTC_*_SFLOAT_BLOCK` formats. The target format selects LDR or HDR: with an SFLOAT target, the astcenc `Color` usage encodes HDR RGB with LDR alpha, and `HdrRgba` encodes HDR alpha too. The other usages need a UNORM or sRGB target, and `decode_unorm8` is an error with an SFLOAT target. CLI: `astc_WxH_hdr`, for example `astc_4x4_hdr`. C API: `CTT_FORMAT_ASTC_*_SFLOAT_BLOCK`. @JMS55
-- A warning when an image with values above 1.0 is converted to a format that can't store them, such as `bc7` or `astc_4x4` from an `.exr`. The values are clamped to 1.0, which usually means an HDR format was meant. @JMS55
 
 ### Changed
 
