@@ -242,7 +242,7 @@ impl Encoder for AstcencEncoder {
         SUPPORTED_FORMATS
     }
 
-    fn required_input_format(format: ktx2::Format, _settings: &AstcencSettings) -> ktx2::Format {
+    fn required_input_format(format: ktx2::Format) -> ktx2::Format {
         if is_sfloat(format) {
             ktx2::Format::R16G16B16A16_SFLOAT
         } else {
@@ -606,18 +606,16 @@ mod tests {
         let pixels = hdr_pixels(width, height);
         let surface = f16_surface(&pixels, width, height);
         let format = ktx2::Format::ASTC_4x4_SFLOAT_BLOCK;
+        assert_eq!(
+            AstcencEncoder::required_input_format(format),
+            ktx2::Format::R16G16B16A16_SFLOAT
+        );
 
         for usage in [AstcencUsage::Color, AstcencUsage::HdrRgba] {
             let settings = AstcencSettings {
                 usage,
                 ..Default::default()
             };
-            assert_eq!(
-                AstcencEncoder::required_input_format(format, &settings),
-                ktx2::Format::R16G16B16A16_SFLOAT,
-                "{usage:?}"
-            );
-
             let blocks = AstcencEncoder::compress(
                 surface.as_ref(),
                 HDR_DESC,
