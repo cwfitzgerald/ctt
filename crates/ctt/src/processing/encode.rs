@@ -180,7 +180,8 @@ fn required_input_for(encoder: &Encoder, target: ktx2::Format) -> Result<ktx2::F
         #[cfg(feature = "encoder-astcenc")]
         Encoder::Astcenc(s) => {
             require_supports(AstcencEncoder::supported_formats(), target, "astcenc")?;
-            AstcencEncoder::validate(target, s)?;
+            // Reject bad settings before any pixel work.
+            crate::encoders::astcenc::profile_for(target, s)?;
             Ok(AstcencEncoder::required_input_format(target, s))
         }
     }

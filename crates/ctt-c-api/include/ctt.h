@@ -743,8 +743,8 @@ enum ctt_astcenc_usage_Tag
 #endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
  {
     /**
-     * Generic color (LDR or LDR sRGB based on the image's color space).
-     * Encodes as `HdrRgb` for an ASTC SFLOAT target.
+     * Generic color. Encodes LDR for a UNORM or sRGB target, and HDR RGB
+     * with LDR alpha for an ASTC SFLOAT target.
      */
     CTT_ASTCENC_USAGE_COLOR,
     /**
@@ -760,11 +760,7 @@ enum ctt_astcenc_usage_Tag
      */
     CTT_ASTCENC_USAGE_TWO_CHANNEL,
     /**
-     * HDR RGB + LDR alpha. Requires fp16 input and an ASTC SFLOAT target.
-     */
-    CTT_ASTCENC_USAGE_HDR_RGB,
-    /**
-     * All-HDR RGBA. Requires fp16 input and an ASTC SFLOAT target.
+     * Color with HDR RGB and HDR alpha. Requires an ASTC SFLOAT target.
      */
     CTT_ASTCENC_USAGE_HDR_RGBA,
     /**
@@ -923,10 +919,10 @@ typedef struct {
      *
      * Set this when the texture will be sampled as a unorm8 texel format
      * at runtime — the common case for color textures on mobile and most
-     * modern desktop pipelines. Leave it off for HDR usages, including
-     * `Color` with an ASTC SFLOAT target: conversion returns an error.
-     * LDR sRGB always decodes via unorm8 regardless, so this flag
-     * is a no-op for sRGB color usages.
+     * modern desktop pipelines. astcenc does not allow this flag with an HDR
+     * profile, so it is an error with an ASTC SFLOAT target. LDR sRGB always
+     * decodes via unorm8 regardless, so this flag is a no-op for sRGB color
+     * usages.
      */
     bool decode_unorm8;
     /**

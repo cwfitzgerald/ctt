@@ -57,17 +57,17 @@ fn dds_astc_hdr_rejected() {
     );
 }
 
-/// HDR usages write HDR blocks, which need an SFLOAT target.
+/// hdr-rgba writes HDR blocks, which need an SFLOAT target.
 #[test]
-fn astc_hdr_usage_with_ldr_target_rejected() {
-    for usage in ["hdr-rgb", "hdr-rgba"] {
-        let opts = format!("usage={usage}");
-        let msg = astc_error("out.ktx2", &["-f", "astc_4x4", "--astcenc-opts", &opts]);
-        assert!(
-            msg.contains("astc_4x4_hdr") && msg.contains("magenta"),
-            "{usage}: error should point to an SFLOAT target, got: {msg}"
-        );
-    }
+fn astc_hdr_rgba_with_ldr_target_rejected() {
+    let msg = astc_error(
+        "out.ktx2",
+        &["-f", "astc_4x4", "--astcenc-opts", "usage=hdr-rgba"],
+    );
+    assert!(
+        msg.contains("astc_4x4_hdr") && msg.contains("magenta"),
+        "error should point to an SFLOAT target, got: {msg}"
+    );
 }
 
 /// astcenc rejects decode_unorm8 for HDR; say so before converting pixels.
