@@ -16,6 +16,7 @@ Per Keep a Changelog there are 6 main categories of changes:
 #### Table of Contents
 
 - [Unreleased](#unreleased)
+- [v0.7.0](#v070)
 - [v0.6.1](#v061)
 - [v0.6.0](#v060)
 - [v0.5.0](#v050)
@@ -24,6 +25,10 @@ Per Keep a Changelog there are 6 main categories of changes:
 - [v0.2.0](#v020)
 
 ## Unreleased
+
+## v0.7.0
+
+Released 2026-12-19
 
 ### Migrating to `convert_and_encode`, `convert` and `encode`
 
@@ -405,7 +410,8 @@ Released 2026-03-31
 
 ## Diffs
 
-- [Unreleased](https://github.com/cwfitzgerald/ctt/compare/v0.6.1...HEAD)
+- [Unreleased](https://github.com/cwfitzgerald/ctt/compare/v0.7.0...HEAD)
+- [v0.7.0](https://github.com/cwfitzgerald/ctt/compare/v0.6.1...v0.7.0)
 - [v0.6.1](https://github.com/cwfitzgerald/ctt/compare/v0.6.0...v0.6.1)
 - [v0.6.0](https://github.com/cwfitzgerald/ctt/compare/v0.5.0...v0.6.0)
 - [v0.5.0](https://github.com/cwfitzgerald/ctt/compare/v0.4.0...v0.5.0)
