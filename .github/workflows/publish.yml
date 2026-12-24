@@ -40,6 +40,8 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
+          # GitHub artifacts do not keep file permissions.
+          chmod +x ctt-cli-*/ctt
           for dir in ctt-cli-* ctt-c-api-*; do
             [[ -d "$dir" ]] || continue
             if [[ "$dir" == *windows* ]]; then

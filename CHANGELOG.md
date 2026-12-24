@@ -27,6 +27,10 @@ Per Keep a Changelog there are 6 main categories of changes:
 
 ## Unreleased
 
+### Fixed
+
+- The `ctt` binary in the Linux and macOS CLI release archives is executable. @cwfitzgerald
+
 ## v0.7.1
 
 Released 2026-12-24
