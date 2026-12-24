@@ -17,6 +17,9 @@ struct IsaVariant {
     /// Preprocessor defines to add (name, optional value).
     defines: &'static [(&'static str, Option<&'static str>)],
     /// Compiler flags for GCC, Clang and clang-cl.
+    ///
+    /// `cc` adds `-m` flags for `-Ctarget-feature` in `RUSTFLAGS`. The `-mno-*`
+    /// flags disable the instruction sets that select other etcpak code paths.
     gnu_flags: &'static [&'static str],
     /// Compiler flags for cl.exe only.
     msvc_flags: &'static [&'static str],
@@ -36,14 +39,14 @@ fn main() {
                 lib_name: "etcpak_scalar",
                 // No SIMD defines — etcpak falls back to scalar code paths.
                 defines: &[],
-                gnu_flags: &[],
+                gnu_flags: &["-mno-sse4.1"],
                 msvc_flags: &[],
             },
             IsaVariant {
                 name: "sse41",
                 lib_name: "etcpak_sse41",
                 defines: &[("__SSE4_1__", None)],
-                gnu_flags: &["-msse4.1", "-mpopcnt"],
+                gnu_flags: &["-mno-avx", "-msse4.1", "-mpopcnt"],
                 // MSVC enables SSE4.1 intrinsics unconditionally via <intrin.h>,
                 // but does not define __SSE4_1__. We define it manually.
                 msvc_flags: &[],
@@ -54,7 +57,15 @@ fn main() {
                 // MSVC /arch:AVX2 defines __AVX2__ and __AVX__ but NOT __SSE4_1__.
                 // etcpak code guarded by __AVX2__ references symbols from __SSE4_1__ blocks.
                 defines: &[("__SSE4_1__", None)],
-                gnu_flags: &["-mavx2", "-mfma", "-mpopcnt", "-mf16c", "-mbmi", "-mbmi2"],
+                gnu_flags: &[
+                    "-mno-avx512f",
+                    "-mavx2",
+                    "-mfma",
+                    "-mpopcnt",
+                    "-mf16c",
+                    "-mbmi",
+                    "-mbmi2",
+                ],
                 msvc_flags: &["/arch:AVX2"],
             },
         ],

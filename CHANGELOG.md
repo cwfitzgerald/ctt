@@ -26,6 +26,10 @@ Per Keep a Changelog there are 6 main categories of changes:
 
 ## Unreleased
 
+### Fixed
+
+- etcpak encoder: builds when `RUSTFLAGS` enables x86_64 target features such as `+avx2`. @cwfitzgerald
+
 ## v0.7.0
 
 Released 2026-12-19

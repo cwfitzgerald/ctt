@@ -164,6 +164,11 @@ jobs:
       - name: README feature set (bc7enc + intel + prebuilt)
         run: cargo nextest run --no-run -p ctt --no-default-features --features encoder-bc7enc,encoder-intel,ispc-prebuilt
 
+      - name: Default features with AVX2 in RUSTFLAGS
+        env:
+          RUSTFLAGS: "-D warnings -C target-feature=+avx2"
+        run: cargo nextest run --no-run -p ctt
+
       - name: encoder-etcpak only
         run: cargo nextest run --no-run -p ctt --no-default-features --features encoder-etcpak
 
