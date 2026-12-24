@@ -16,6 +16,7 @@ Per Keep a Changelog there are 6 main categories of changes:
 #### Table of Contents
 
 - [Unreleased](#unreleased)
+- [v0.7.1](#v071)
 - [v0.7.0](#v070)
 - [v0.6.1](#v061)
 - [v0.6.0](#v060)
@@ -25,6 +26,10 @@ Per Keep a Changelog there are 6 main categories of changes:
 - [v0.2.0](#v020)
 
 ## Unreleased
+
+## v0.7.1
+
+Released 2026-12-24
 
 ### Fixed
 
@@ -414,7 +419,8 @@ Released 2026-03-31
 
 ## Diffs
 
-- [Unreleased](https://github.com/cwfitzgerald/ctt/compare/v0.7.0...HEAD)
+- [Unreleased](https://github.com/cwfitzgerald/ctt/compare/v0.7.1...HEAD)
+- [v0.7.1](https://github.com/cwfitzgerald/ctt/compare/v0.7.0...v0.7.1)
 - [v0.7.0](https://github.com/cwfitzgerald/ctt/compare/v0.6.1...v0.7.0)
 - [v0.6.1](https://github.com/cwfitzgerald/ctt/compare/v0.6.0...v0.6.1)
 - [v0.6.0](https://github.com/cwfitzgerald/ctt/compare/v0.5.0...v0.6.0)
