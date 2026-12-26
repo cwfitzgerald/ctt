@@ -30,6 +30,7 @@ Per Keep a Changelog there are 6 main categories of changes:
 ### Fixed
 
 - The `ctt` binary in the Linux and macOS CLI release archives is executable. @cwfitzgerald
+- Fixed build of `ctt-compressonator` against `libc++`. @PJB3005
 
 ## v0.7.1
 
